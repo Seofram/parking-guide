@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "주차 등록 도우미",
+  "version": "1.1.0",
+  "description": "아이파킹 멤버스 화면 위에 차량번호 키패드와 주차 등록 순서를 표시합니다.",
+  "content_scripts": [
+    {
+      "matches": ["https://imembers.iparking.co.kr/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

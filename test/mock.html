@@ -1,0 +1,40 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>모의 화면</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0}body{font-family:"Malgun Gothic",sans-serif;color:#16191c}button{font:inherit;background:none;border:0}
+.min-h-screen{min-height:100vh;display:flex;flex-direction:column}header{height:60px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+.sticky{position:sticky;top:0;z-index:30}main{flex:1;max-width:1024px;width:100%;margin:0 auto;padding:16px}
+.box{background:#f8f9fb;border-radius:16px;padding:40px 32px;text-align:center}.row{display:flex;gap:8px;margin-top:16px}
+input[type=tel]{flex:1;min-width:0;height:56px;border:1px solid #d5d9dd;border-radius:12px;padding:0 16px;font-size:20px;font-weight:800}
+.cta{min-height:52px;min-width:120px;background:#363a3d;color:#fff;border-radius:12px;font-weight:800}.cta:disabled{background:#bbb}
+.pic{height:300px;background:#dfe3e6;border-radius:16px;margin:16px 0}ul{list-style:none;padding:0}li label{display:flex;gap:12px;border:1px solid #e3e6e8;border-radius:16px;padding:20px 16px;margin-bottom:12px}
+.sr-only{position:absolute;width:1px;height:1px;opacity:0}.fixed-bar{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:16px;display:flex;justify-content:center}
+.t{display:flex;justify-content:space-between;align-items:center;min-height:56px}.t button{border:1px solid #ccc;border-radius:8px;height:32px;padding:0 12px}
+.modal{position:fixed;inset:0;background:rgba(18,22,25,.6);display:flex;align-items:center;justify-content:center;z-index:1000}.modal>div{width:312px;background:#fff;border-radius:24px;padding:24px 16px}
+.modal footer{display:flex;gap:12px;margin-top:24px}.modal footer button{flex:1;height:48px;border-radius:12px;border:1px solid #ccc}
+</style></head><body><div id="app"></div><script>
+// 실제 사이트의 화면 구조(이름표, 버튼 글자, 목록, 팝업)만 흉내 낸 시험용 화면. 외부로 아무것도 보내지 않는다.
+const app=document.querySelector('#app');window.calls=[];let plate='',count=0;
+const CARS={3456:[['12가3456',1],['34나3456',0]],7777:[['56다7777',1]],8888:[['78라8880',0],['78라8881',0]],5555:[['90마5555',0,1]]};
+const go=p=>{history.pushState({},'',p);draw()};addEventListener('popstate',draw);
+const shell=(head,main,extra='')=>app.innerHTML=`<div class="min-h-screen"><header class="sticky">${head}</header><main>${main}</main>${extra}</div>`;
+const detail='<button aria-label="뒤로가기">&lt;</button><b>주차비 할인</b><button aria-label="홈으로">H</button>';
+const on=(s,f)=>document.querySelectorAll(s).forEach(e=>e.addEventListener('click',f));
+function modal(title,body,btns){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div role="dialog" aria-modal="true"><p>${title}</p><p>${body}</p><footer>${btns.map(b=>`<button>${b[0]}</button>`).join('')}</footer></div>`;
+ m.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{m.remove();btns[i][1]?.()});document.body.append(m)}
+function draw(){const p=location.pathname;
+ if(p==='/views/home'){let v='';shell('<span></span><b>i PARKING MEMBERS</b><button aria-label="메뉴 열기">=</button>',`<section aria-label="차량번호 검색"><div class="box"><p>차량번호 4자리를 입력해주세요.</p><div class="row"><input inputmode="numeric" aria-label="차량번호 4자리" type="tel" placeholder="1234"><button class="cta s"><span> 검색 </span></button></div></div></section><section aria-label="할인권 잔여 수량"><h2>할인권 잔여 수량</h2></section>`);
+  const i=document.querySelector('input');i.oninput=()=>{i.value=v=i.value.replace(/\D/g,'').slice(0,4)};
+  const s=()=>{if(v.length<4)return;plate=v;calls.push('search '+v);go('/views/car-search-list')};on('.s',s);i.onkeyup=e=>e.key==='Enter'&&s();}
+ else if(p==='/views/car-search-list'){const cars=CARS[plate]||[];
+  if(!cars.length)shell(detail,`<p>'${plate}'에 대한 검색 결과가 없습니다.<br>입차 시에 차량 번호가 잘못 인식된 경우, 검색 결과가 나오지 않을 수 있습니다.</p>`);
+  else shell(detail,`<img class="pic" style="width:100%" alt="차량 이미지" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"><p>할인을 적용할 차량을 선택하세요.</p><ul>${cars.map(c=>`<li><label><input class="sr-only" type="radio" name="c" ${c[1]?'checked':''} ${c[2]?'disabled':''}><b>${c[0]}</b></label></li>`).join('')}</ul>`,`<div class="fixed-bar"><button class="cta c"> 차량 선택 </button></div>`);
+  on('.c',()=>{calls.push('select');count=0;go('/views/discount-ticket-apply')})}
+ else if(p==='/views/discount-ticket-apply'){shell(detail,`<div class="pic" style="height:110px"></div><section aria-label="보유 할인권"><h2>보유 할인권</h2><ul><li class="t"><p>3시간할인(무료)</p><span>무제한/무제한 <button class="a"> 적용 </button></span></li></ul></section><section aria-label="우리 매장 할인 내역"><h2>우리 매장 할인 내역</h2>${count?`<ul><li class="t"><p>3시간할인(무료)</p><span>${count}회 <button class="x"> 취소 </button></span></li></ul>`:'<p>할인 내역이 없습니다.</p>'}</section>`,`<div class="fixed-bar"><button class="cta h"> 홈으로 </button></div>`);
+  on('.h',()=>go('/views/home'));
+  on('.a',()=>modal('3시간할인(무료)을 적용하시겠습니까?','현재 적용 : 0회',[['취소'],['확인',()=>{calls.push('apply');if(window.fail)return modal('할인 불가','주차장정책 할인 최대횟수를 초과하였습니다.',[['확인']]);count++;draw();modal('할인 적용','할인권 1장이 적용되었습니다.',[['확인']])}]]));
+  on('.x',()=>modal('3시간할인(무료)을 취소하시겠습니까?','',[['취소'],['확인']]))}
+ else shell('<b>설정</b>','<p>직원용 화면</p>');
+ on('header [aria-label="홈으로"]',()=>go('/views/home'))}
+draw();window.go=go;
+</script></body></html>
