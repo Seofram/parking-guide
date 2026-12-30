@@ -3,7 +3,7 @@
 // 할인 적용과 취소는 항상 사람이 원래 화면의 버튼을 눌러야 한다.
 (() => {
   'use strict';
-  if (window.__parkingGuide) return;
+  if (window.__parkingGuide || document.getElementById('parking-guide')) return; // 두 버전이 함께 켜져 있어도 하나만 띄운다
   window.__parkingGuide = true;
 
   // ---------- 안내 문구 (여기만 고치면 문구가 바뀝니다) ----------
@@ -13,9 +13,12 @@
     pressSearch: '[검색]을 누르세요',
     loading: '확인하고 있습니다. 잠시만 기다려 주세요',
     noCar: '차량을 찾지 못했습니다. 번호를 다시 확인해 주세요',
-    similarCars: '똑같은 번호가 없습니다. 비슷한 번호 중 내 차를 고르세요',
-    chooseCar: '내 차를 고르고 [차량 선택]을 누르세요',
+    similarCars: '똑같은 번호가 없습니다. 비슷한 번호 중 내 차를 누르세요',
     confirmCar: '내 차가 맞으면 [차량 선택]을 누르세요',
+    pickCar: '내 차를 누르세요',
+    longList: '화면을 위로 밀어 내 차를 찾아 누르세요',
+    sameCars: (n) => `뒷자리가 같은 차가 ${n}대 있습니다. 내 차를 누르세요`,
+    manyCars: '내 차를 누르세요. 목록에 없으면 직원에게 문의해 주세요',
     carDisabled: '선택할 수 없는 차량입니다. 직원에게 문의해 주세요',
     pressApply: '[적용]을 누르세요',
     chooseTicket: '할인권을 고르고 [적용]을 누르세요',
@@ -45,10 +48,34 @@
   const plateInput = () => $('section[aria-label="차량번호 검색"] input');
   const searchButton = () => buttons('검색', $('section[aria-label="차량번호 검색"]') || document)[0];
 
+  // 차량 목록에 들어온 뒤의 상태: 검색한 뒤 4자리(asked)와 손님이 직접 고른 차(picked).
+  // 사이트는 같은 번호가 여러 대여도 첫 차를 미리 골라 두므로, 손님이 고른 것과 구분해야 한다.
+  let visit = null;
+  const MAX_CARS = 10; // 사이트가 한 번에 불러오는 차량 수. 이만큼 나오면 목록에 없는 차가 더 있을 수 있다.
+  const plateOf = (radio) => {
+    const name = radio.closest('label')?.querySelector('span');
+    return name ? label(name) : '';
+  };
+
+  function readCars(radios) {
+    const plates = radios.map(plateOf);
+    if (!visit) {
+      const checked = radios.findIndex((r) => r.checked);
+      const asked = label($('main')).match(/'\s*(\d{4})\s*'/)?.[1] ?? plates[checked]?.slice(-4) ?? '';
+      visit = { asked, picked: null };
+    }
+    if (!radios.includes(visit.picked)) visit.picked = radios.length === 1 && radios[0].checked ? radios[0] : null;
+    const same = visit.asked ? plates.filter((p) => p.endsWith(visit.asked)).length : 0;
+    const ask = radios.length >= MAX_CARS ? TEXT.manyCars
+      : same > 1 ? TEXT.sameCars(same) : same === 1 ? TEXT.pickCar : TEXT.similarCars;
+    return { plates, ask };
+  }
+
   // 지금 화면이 몇 단계인지, 무엇을 강조할지 정한다. 등록과 관계없는 화면이면 null.
   function readPage() {
     const path = location.pathname.replace(/\/$/, '');
     const page = { '/views/home': 'home', '/views/car-search-list': 'cars', '/views/discount-ticket-apply': 'apply' }[path];
+    if (page !== 'cars') visit = null;
     if (!page) return null;
 
     const applied = page === 'apply' && $$('section[aria-label="우리 매장 할인 내역"] li').length > 0;
@@ -77,14 +104,13 @@
       const usable = radios.filter((r) => !r.disabled);
       if (!usable.length) return { step: 2, text: TEXT.carDisabled, targets: [], retry: true };
       const list = radios[0].closest('ul');
-      if (!radios.some((r) => r.checked)) {
-        return { step: 2, text: TEXT.similarCars, targets: [list], retry: true };
-      }
+      const { plates, ask } = readCars(radios);
       const select = buttons('차량 선택')[0];
-      const clear = $$('main img[alt="차량 이미지"]'); // 내 차인지 확인할 사진은 어둡게 하지 않는다
-      return radios.length === 1
-        ? { step: 2, text: TEXT.confirmCar, targets: [select], clear, retry: true }
-        : { step: 2, text: TEXT.chooseCar, targets: [list, select], clear, retry: true };
+      const clear = [list, ...$$('main img[alt="차량 이미지"]')];
+      const scroll = { list, when: clear.length }; // 고른 뒤 사진이 새로 나타나 목록이 밀리면 다시 옮긴다
+      return visit.picked
+        ? { step: 2, text: TEXT.confirmCar, targets: [visit.picked.closest('label'), select], clear, scroll, retry: true }
+        : { step: 2, text: visit.long && radios.length < MAX_CARS ? TEXT.longList : ask, targets: [list], clear, scroll, retry: true };
     }
 
     if (applied) return { step: 4, text: TEXT.done, targets: [buttons('홈으로')[0]] };
@@ -126,7 +152,7 @@
       button:focus-visible { outline: 4px solid #1769e0; outline-offset: 2px; }
 
       .dim { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
-      .dim path { fill: rgba(18, 22, 25, .5); fill-rule: evenodd; }
+      .dim .dark { fill: rgba(18, 22, 25, .5); }
       .ring { position: fixed; pointer-events: none; z-index: 2; border-radius: 16px;
               border: 6px solid var(--line); box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink);
               animation: pulse 1.4s ease-in-out infinite; }
@@ -185,7 +211,10 @@
       @media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
     </style>
     <div class="root" hidden>
-      <svg class="dim" aria-hidden="true"><path></path></svg>
+      <svg class="dim" aria-hidden="true">
+        <mask id="holes"><rect width="100%" height="100%" fill="#fff"/><path fill="#000"/></mask>
+        <rect class="dark" width="100%" height="100%" mask="url(#holes)"/>
+      </svg>
       <div class="rings" aria-hidden="true"></div>
       <div class="shade" hidden>
         <div class="pad" role="dialog" aria-modal="true" aria-label="차량번호 입력">
@@ -217,6 +246,7 @@
   pageStyle.textContent = `
     html.parking-guide-on { padding-top: var(--parking-guide-bar); }
     html.parking-guide-on header.sticky { top: var(--parking-guide-bar) !important; }
+    html.parking-guide-cars { padding-bottom: 28px; }
     html.parking-guide-on #app .min-h-screen { min-height: calc(100vh - var(--parking-guide-bar)); }`;
   document.head.append(pageStyle);
   document.documentElement.append(host);
@@ -282,6 +312,12 @@
     if (enabled && e.target === plateInput()) openKeypad();
   }, true);
 
+  // 원래 목록에서 손님이 직접 누른 차를 기억한다. 미리 골라져 있던 차를 다시 눌러도 고른 것으로 본다.
+  document.addEventListener('click', (e) => {
+    const radio = e.target.closest?.('main li label')?.querySelector('input[type="radio"]');
+    if (visit && radio && !radio.disabled) visit.picked = radio;
+  }, true);
+
   // ---------- 그리기 ----------
   let enabled = true;
   let lastUse = Date.now();
@@ -304,6 +340,7 @@
     ui('.bar').classList.toggle('off', !enabled);
     const html = document.documentElement;
     html.classList.toggle('parking-guide-on', !!page);
+    html.classList.toggle('parking-guide-cars', !!state?.scroll); // 목록과 [차량 선택] 줄 사이에 틈을 둔다
     if (html.style.getPropertyValue('--parking-guide-bar') !== `${bar}px`) html.style.setProperty('--parking-guide-bar', `${bar}px`);
     if (!state || state.step !== 1 || $$('[role="dialog"]').some(visible)) shade.hidden = true;
 
@@ -332,7 +369,8 @@
     }
 
     const targets = keypadOpen() ? [] : state.targets.filter(visible);
-    if (targets[0] && targets[0] !== lastTarget) scrollToTarget(targets[0]);
+    if (state.scroll) scrollToList(state.scroll);
+    else if (targets[0] && targets[0] !== lastTarget) scrollToTarget(targets[0]);
     lastTarget = targets[0] ?? null;
     drawRings(targets, keypadOpen() ? [] : (state.clear ?? []).filter(visible));
   }
@@ -346,11 +384,36 @@
     if (r.top < BAR + 60 || r.bottom > innerHeight) el.scrollIntoView({ block: 'center' });
   }
 
-  // 요소를 조금 여유 있게 감싸는 상자. 순서 그리드 아래로만 그린다.
+  // 위에 붙어 있는 사이트 제목 줄의 아래쪽 끝
+  const topEdge = () => Math.max(BAR, $('header')?.getBoundingClientRect().bottom ?? 0);
+
+  // 화면 아래에 고정된 [차량 선택] 줄의 위쪽 끝
+  function bottomEdge() {
+    let el = buttons('차량 선택')[0];
+    while (el && getComputedStyle(el).position !== 'fixed') el = el.parentElement;
+    return el ? el.getBoundingClientRect().top : innerHeight;
+  }
+
+  // 차량 목록이 [차량 선택] 줄 바로 위에 다 보이도록 한 번만 옮긴다. 목록이 길면 첫 차부터 보여준다.
+  // 그 뒤에는 손님이 화면을 밀어도 되돌리지 않는다.
+  function scrollToList({ list, when }) {
+    if (visit.scrolledFor === when) return;
+    visit.scrolledFor = when;
+    const r = list.getBoundingClientRect();
+    const top = topEdge() + 20;
+    const bottom = bottomEdge() - 20;
+    visit.long = r.height > bottom - top;
+    const move = visit.long ? r.top - top : Math.max(0, r.bottom - bottom);
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (move) scrollBy({ top: move, behavior: still ? 'auto' : 'smooth' });
+  }
+
+  // 요소를 조금 여유 있게 감싸는 상자. 순서 그리드와 아래에 고정된 줄 사이에만 그린다.
   function boxOf(el) {
     const r = el.getBoundingClientRect();
-    const top = Math.max(r.top - 8, BAR + 4);
-    return { x: r.left - 8, y: top, w: r.width + 16, h: Math.max(0, r.bottom + 8 - top) };
+    const top = Math.max(r.top - 8, el.closest('main') ? topEdge() : BAR + 4);
+    const bottom = el.closest('main') ? Math.min(r.bottom + 8, bottomEdge()) : r.bottom + 8;
+    return { x: r.left - 8, y: top, w: r.width + 16, h: Math.max(0, bottom - top) };
   }
 
   function roundedHole({ x, y, w, h }) {
@@ -361,8 +424,9 @@
 
   function drawRings(targets, clear) {
     const inDialog = targets.some((t) => t.closest('[role="dialog"]'));
-    const boxes = targets.map(boxOf);
-    const clearBoxes = clear.map(boxOf);
+    const inView = (b) => b.h > 0; // 화면을 밀어 가려진 것은 그리지 않는다
+    const boxes = targets.map(boxOf).filter(inView);
+    const clearBoxes = clear.map(boxOf).filter(inView);
     const drawing = JSON.stringify([boxes, clearBoxes, inDialog, innerWidth, innerHeight]);
     if (drawing === lastDrawing) return;
     lastDrawing = drawing;
@@ -370,7 +434,8 @@
     const holes = [...boxes, ...clearBoxes].map(roundedHole).join('');
     // 팝업은 사이트가 이미 배경을 어둡게 하므로 겹쳐 어둡게 하지 않는다.
     const dim = boxes.length && !inDialog;
-    ui('.dim path').setAttribute('d', dim ? `M0 0H${innerWidth}V${innerHeight}H0z${holes}` : '');
+    ui('.dim path').setAttribute('d', holes);
+    ui('.dark').style.display = dim ? '' : 'none';
 
     const rings = ui('.rings');
     while (rings.children.length < boxes.length) rings.append(Object.assign(document.createElement('div'), { className: 'ring' }));
