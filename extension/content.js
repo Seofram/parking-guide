@@ -387,12 +387,13 @@
   // 위에 붙어 있는 사이트 제목 줄의 아래쪽 끝
   const topEdge = () => Math.max(BAR, $('header')?.getBoundingClientRect().bottom ?? 0);
 
-  // 화면 아래에 고정된 [차량 선택] 줄의 위쪽 끝
-  function bottomEdge() {
+  // 화면 아래에 고정된 [차량 선택] 줄과 그 위쪽 끝
+  function bottomBar() {
     let el = buttons('차량 선택')[0];
     while (el && getComputedStyle(el).position !== 'fixed') el = el.parentElement;
-    return el ? el.getBoundingClientRect().top : innerHeight;
+    return el ?? null;
   }
+  const bottomEdge = () => bottomBar()?.getBoundingClientRect().top ?? innerHeight;
 
   // 차량 목록이 [차량 선택] 줄 바로 위에 다 보이도록 한 번만 옮긴다. 목록이 길면 첫 차부터 보여준다.
   // 그 뒤에는 손님이 화면을 밀어도 되돌리지 않는다.
@@ -411,8 +412,10 @@
   // 요소를 조금 여유 있게 감싸는 상자. 순서 그리드와 아래에 고정된 줄 사이에만 그린다.
   function boxOf(el) {
     const r = el.getBoundingClientRect();
-    const top = Math.max(r.top - 8, el.closest('main') ? topEdge() : BAR + 4);
-    const bottom = el.closest('main') ? Math.min(r.bottom + 8, bottomEdge()) : r.bottom + 8;
+    // 고정된 줄이 main 안에 있어도 그 줄의 [차량 선택]은 자르지 않는다. 자르면 강조가 사라진다.
+    const scrolls = el.closest('main') && !bottomBar()?.contains(el);
+    const top = Math.max(r.top - 8, scrolls ? topEdge() : BAR + 4);
+    const bottom = scrolls ? Math.min(r.bottom + 8, bottomEdge()) : r.bottom + 8;
     return { x: r.left - 8, y: top, w: r.width + 16, h: Math.max(0, bottom - top) };
   }
 

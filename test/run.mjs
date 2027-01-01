@@ -111,6 +111,19 @@ try {
     await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(1300); assert.equal(await page.evaluate(() => scrollY), 0);
     await page.setViewportSize({ width: 1280, height: 900 });
   });
+  for (const inMain of [false, true]) {
+    await test(`[차량 선택] 강조: 아래 줄이 main ${inMain ? '안' : '밖'}에 있을 때`, async () => {
+      const selectRinged = () => page.waitForFunction(() => { const b = document.querySelector('.c').getBoundingClientRect();
+        return [...document.querySelector('#parking-guide').shadowRoot.querySelectorAll('.ring')].map((e) => e.getBoundingClientRect())
+          .some((r) => r.top <= b.top && r.bottom >= b.bottom && r.left <= b.left && r.right >= b.right && r.height < b.height + 40); }, null, { timeout: 3000 });
+      for (const n of ['7777', '3456', '8888']) {
+        await search(n); await cars.first().waitFor();
+        if (inMain) await page.evaluate(() => document.querySelector('main').append(document.querySelector('.cars-bar')));
+        if (n !== '7777') await cars.nth(1).click();
+        await say('내 차가 맞으면'); await selectRinged(); assert.equal((await ringed()).length, 2, n); await shot(`13-${inMain ? 'in' : 'out'}-${n}`);
+      }
+    });
+  }
   await test('선택할 수 없는 차량', async () => { await search('5555'); await say('선택할 수 없는 차량'); });
   await test('적용 실패와 취소 팝업 안내', async () => {
     await search('7777'); await page.locator('.c').click(); await page.evaluate(() => { window.fail = true; });
