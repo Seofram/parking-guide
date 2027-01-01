@@ -21,7 +21,7 @@ const CARS={3456:[['12가3456',1],['34나3456',0]],7777:[['56다7777',1]],8888:[
  2222:[['11가2222',0,1],['22나2222',0]],9999:Array.from({length:10},(_,i)=>[(10+i)+'가9999',i===0]),4444:[['',1]]};
 const photo=n=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 976 402'><rect width='976' height='402' fill='#59616a'/><rect x='300' y='150' width='376' height='170' rx='26' fill='#aab3bb'/><rect x='430' y='268' width='116' height='28' fill='#e9ecee'/><text x='488' y='289' font-size='19' text-anchor='middle'>${n}</text></svg>`);
 const go=p=>{history.pushState({},'',p);draw()};addEventListener('popstate',draw);
-const shell=(head,main,extra='')=>app.innerHTML=`<div class="min-h-screen"><header class="sticky">${head}</header><main>${main}</main>${extra}</div>`;
+const shell=(head,main,extra='')=>app.innerHTML=`<div class="min-h-screen"><header class="sticky">${head}</header><main>${main}${extra}</main></div>`; // 실제 사이트처럼 아래에 고정된 줄도 main 안에 둔다
 const detail='<button aria-label="뒤로가기">&lt;</button><b>주차비 할인</b><button aria-label="홈으로">H</button>';
 const on=(s,f)=>document.querySelectorAll(s).forEach(e=>e.addEventListener('click',f));
 function modal(title,body,btns){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div role="dialog" aria-modal="true"><p>${title}</p><p>${body}</p><footer>${btns.map(b=>`<button>${b[0]}</button>`).join('')}</footer></div>`;
